@@ -15,6 +15,7 @@ package io.vertx.tests.validation.impl;
 import static com.google.common.truth.Truth.assertThat;
 import static io.netty.handler.codec.http.HttpHeaderValues.APPLICATION_JSON;
 import static io.vertx.core.http.HttpMethod.GET;
+import static io.vertx.json.schema.common.dsl.Schemas.arraySchema;
 import static io.vertx.json.schema.common.dsl.Schemas.booleanSchema;
 import static io.vertx.json.schema.common.dsl.Schemas.intSchema;
 import static io.vertx.json.schema.common.dsl.Schemas.numberSchema;
@@ -369,6 +370,21 @@ class RequestValidatorImplTest {
     assertThat(exception.type()).isEqualTo(INVALID_VALUE);
     String expectedMsg = "The value of path parameter p1 is invalid. Reason: " + reason;
     assertThat(exception).hasMessageThat().isEqualTo(expectedMsg);
+  }
+
+  @Test
+  void testValidateParameterMissingValueReportsParameterNotRequestBody() {
+    // minItems failures are reported as MISSING_VALUE by the JSON schema validator.
+    JsonObject schema = arraySchema().items(stringSchema()).toJson().put("minItems", 2);
+    Parameter param = buildParam("ids", schema, true);
+    ValidatorException exception =
+        assertThrows(
+            ValidatorException.class,
+            () -> validator.validateParameter(param, new RequestParameterImpl("only-one")));
+
+    assertThat(exception.type()).isEqualTo(MISSING_REQUIRED_PARAMETER);
+    assertThat(exception).hasMessageThat().contains("path parameter ids");
+    assertThat(exception).hasMessageThat().doesNotContain("request body");
   }
 
   @Test
