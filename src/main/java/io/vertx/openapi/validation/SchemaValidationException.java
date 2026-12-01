@@ -54,11 +54,18 @@ public class SchemaValidationException extends ValidatorException {
     return new SchemaValidationException(msg, MISSING_REQUIRED_PARAMETER, outputUnit, cause);
   }
 
+  public static SchemaValidationException createMissingValueParameter(Parameter parameter, OutputUnit outputUnit,
+      JsonSchemaValidationException cause) {
+    String msg = String.format("The value of %s parameter %s is missing. Reason: %s",
+        parameter.getIn().name().toLowerCase(), parameter.getName(), extractReason(outputUnit));
+    return new SchemaValidationException(msg, MISSING_REQUIRED_PARAMETER, outputUnit, cause);
+  }
+
   public static SchemaValidationException createErrorFromOutputUnitType(Parameter parameter, OutputUnit outputUnit,
       JsonSchemaValidationException cause) {
     switch (outputUnit.getErrorType()) {
       case MISSING_VALUE:
-        return createMissingValueRequestBody(outputUnit, cause);
+        return createMissingValueParameter(parameter, outputUnit, cause);
       case INVALID_VALUE:
       case NONE:
       default:

@@ -100,6 +100,18 @@ class SchemaValidationExceptionTest {
   }
 
   @Test
+  void testCreateMissingValueParameter() {
+    SchemaValidationException exception = SchemaValidationException.createMissingValueParameter(DUMMY_PARAMETER,
+        DUMMY_OUTPUT_UNIT, DUMMY_CAUSE);
+
+    assertThat(exception.getOutputUnit()).isEqualTo(DUMMY_OUTPUT_UNIT);
+    assertThat(exception.getCause()).isEqualTo(DUMMY_CAUSE);
+    assertThat(exception.type()).isEqualTo(MISSING_REQUIRED_PARAMETER);
+    String expectedMsg = "The value of path parameter dummy is missing. Reason: error at instanceLocation";
+    assertThat(exception).hasMessageThat().isEqualTo(expectedMsg);
+  }
+
+  @Test
   void testCreateErrorFromOutputUnitType() {
 
     SchemaValidationException exception = SchemaValidationException.createErrorFromOutputUnitType(DUMMY_PARAMETER,
@@ -108,7 +120,7 @@ class SchemaValidationExceptionTest {
     assertThat(exception.getOutputUnit()).isEqualTo(DUMMY_OUTPUT_UNIT);
     assertThat(exception.getCause()).isEqualTo(DUMMY_CAUSE);
     assertThat(exception.type()).isEqualTo(MISSING_REQUIRED_PARAMETER);
-    String excpectedMsg = "The value of the request body is missing. Reason: error at instanceLocation";
+    String excpectedMsg = "The value of path parameter dummy is missing. Reason: error at instanceLocation";
     assertThat(exception).hasMessageThat().isEqualTo(excpectedMsg);
 
     SchemaValidationException exception_invalid =
