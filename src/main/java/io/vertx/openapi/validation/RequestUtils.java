@@ -12,6 +12,7 @@
 
 package io.vertx.openapi.validation;
 
+import static io.vertx.openapi.contract.Style.DEEP_OBJECT;
 import static io.vertx.openapi.validation.ValidatorErrorType.ILLEGAL_VALUE;
 import static java.util.stream.Collectors.joining;
 
@@ -30,6 +31,7 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
@@ -137,13 +139,28 @@ public class RequestUtils {
    * It seems that query parameters are always decoded, so we MUST NOT decode them again.
    */
   private static RequestParameter extractQuery(HttpServerRequest request, Parameter parameter) {
+    if (parameter.getStyle() == DEEP_OBJECT) {
+      return extractDeepObjectQuery(request, parameter);
+    }
+    return extractFormQuery(request, parameter);
+  }
+
+  private static RequestParameter extractDeepObjectQuery(HttpServerRequest request, Parameter parameter) {
+    String deepObject = joinQueryEntries(request, key -> key.startsWith(parameter.getName() + "["));
+    return deepObject.isEmpty() ? EMPTY : new RequestParameterImpl(deepObject);
+  }
+
+  private static RequestParameter extractFormQuery(HttpServerRequest request, Parameter parameter) {
     Collection<String> queryParams = request.params().getAll(parameter.getName());
-    return joinFormValues(queryParams, parameter, () -> {
-      String decodedQuery =
-          request.params().entries().stream().map(entry -> entry.getKey() + "=" + entry.getValue())
-              .collect(joining("&"));
-      return new RequestParameterImpl(decodedQuery);
-    });
+    return joinFormValues(queryParams, parameter,
+        () -> new RequestParameterImpl(joinQueryEntries(request, key -> true)));
+  }
+
+  private static String joinQueryEntries(HttpServerRequest request, Predicate<String> keyFilter) {
+    return request.params().entries().stream()
+        .filter(entry -> keyFilter.test(entry.getKey()))
+        .map(entry -> entry.getKey() + "=" + entry.getValue())
+        .collect(joining("&"));
   }
 
   private static RequestParameter joinFormValues(Collection<String> formValues, Parameter parameter,

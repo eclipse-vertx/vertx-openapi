@@ -11,6 +11,9 @@
 package io.vertx.tests.validation.transformer;
 
 import static com.google.common.truth.Truth.assertThat;
+import static io.vertx.json.schema.common.dsl.Schemas.intSchema;
+import static io.vertx.json.schema.common.dsl.Schemas.objectSchema;
+import static io.vertx.json.schema.common.dsl.Schemas.stringSchema;
 import static io.vertx.openapi.contract.Location.QUERY;
 import static io.vertx.openapi.contract.Style.DEEP_OBJECT;
 import static io.vertx.openapi.impl.Utils.EMPTY_JSON_OBJECT;
@@ -18,6 +21,7 @@ import static io.vertx.tests.MockHelper.mockParameter;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import io.vertx.core.json.JsonObject;
+import io.vertx.json.schema.JsonSchema;
 import io.vertx.openapi.contract.Parameter;
 import io.vertx.openapi.validation.ValidatorException;
 import io.vertx.openapi.validation.transformer.DeepObjectTransformer;
@@ -63,6 +67,15 @@ public class DeepObjectTransformerTest implements SchemaSupport {
             complexExplodedRawWithAnotherParameter, expected));
   }
 
+  private static Stream<Arguments> provideObjectWithSpecialCharacters() {
+    return Stream.of(
+        Arguments.of("dummy[name]=R&D&dummy[size]=3", new JsonObject().put("name", "R&D").put("size", 3)),
+        Arguments.of("dummy[name]=a=b&c=d", new JsonObject().put("name", "a=b&c=d")),
+        Arguments.of("dummy[name]=&dummy[size]=3", new JsonObject().put("name", "").put("size", 3)),
+        Arguments.of("dummy[first-name]=Alex&dummy[size]=3",
+            new JsonObject().put("first-name", "Alex").put("size", 3)));
+  }
+
   @ParameterizedTest(name = "{index} Transform \"Query\" parameter of style \"deepObject\" with object value: {0}")
   @MethodSource("provideValidObjectValues")
   void testTransformObjectValid(String scenario, Parameter parameter, String rawValue, Object expectedValue) {
@@ -81,11 +94,26 @@ public class DeepObjectTransformerTest implements SchemaSupport {
   @ParameterizedTest(name = "{index} Transform \"Query\" parameter of style \"deepObject\" with primitive value: {0}")
   @MethodSource("provideValidPrimitiveValues")
   void testTransformPrimitiveValid(String scenario, Parameter parameter, String rawValue, Object expectedValue) {
-    ValidatorException exception =
-        assertThrows(ValidatorException.class,
-            () -> TRANSFORMER.transformPrimitive(parameter.getSchemaType(), rawValue));
-    String expectedMsg = String.format("Transformation in style deepObject to schema type %s is not supported.",
-        parameter.getSchemaType());
-    assertThat(exception).hasMessageThat().isEqualTo(expectedMsg);
+    assertThat(TRANSFORMER.transformPrimitive(parameter.getSchemaType(), rawValue)).isEqualTo(expectedValue);
+  }
+
+  @Test
+  void testTransformObjectWithTypedProperties() {
+    JsonSchema schema =
+        JsonSchema.of(objectSchema().property("name", stringSchema()).property("size", intSchema()).toJson());
+    Parameter parameter = mockParameter(NAME, QUERY, DEEP_OBJECT, true, schema);
+
+    JsonObject expected = new JsonObject().put("name", "42").put("size", 3);
+    assertThat(TRANSFORMER.transformObject(parameter, "dummy[name]=42&dummy[size]=3")).isEqualTo(expected);
+  }
+
+  @ParameterizedTest(name = "{index} Transform deepObject with special characters: {0}")
+  @MethodSource("provideObjectWithSpecialCharacters")
+  void testTransformObjectWithSpecialCharacters(String rawValue, JsonObject expected) {
+    JsonSchema schema =
+        JsonSchema.of(objectSchema().property("name", stringSchema()).property("size", intSchema()).toJson());
+    Parameter parameter = mockParameter(NAME, QUERY, DEEP_OBJECT, true, schema);
+
+    assertThat(TRANSFORMER.transformObject(parameter, rawValue)).isEqualTo(expected);
   }
 }

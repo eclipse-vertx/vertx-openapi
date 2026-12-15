@@ -10,15 +10,11 @@
  */
 package io.vertx.openapi.validation.transformer;
 
-import static io.vertx.json.schema.common.dsl.SchemaType.OBJECT;
-import static io.vertx.openapi.contract.Style.DEEP_OBJECT;
 import static io.vertx.openapi.validation.ValidatorException.createUnsupportedTransformation;
 
-import io.vertx.json.schema.common.dsl.SchemaType;
 import io.vertx.openapi.contract.Parameter;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
@@ -32,36 +28,25 @@ import java.util.regex.Pattern;
 public class DeepObjectTransformer extends ParameterTransformer {
 
   /**
-   * Matches name=[key]=value
+   * Matches only an &amp; that is followed by the next name[key]=, because the values are already decoded and can
+   * contain an &amp; as well.
    */
-  private final Pattern PATTERN = Pattern.compile("(\\w+)\\[(\\w+)]\\s*=\\s*([^&]+)");
-
-  @Override
-  public Object transformPrimitive(SchemaType type, String rawValue) {
-    // as transformObject calls transformPrimitive internally, we delegate to the base method for type OBJECT
-    // to avoid breaking transformObject.
-    if (type == OBJECT)
-      return super.transformPrimitive(type, rawValue);
-    throw createUnsupportedTransformation(DEEP_OBJECT, type);
-  }
+  private static final Pattern PATTERN = Pattern.compile("&(?=[^&=\\[\\]]+\\[[^&=]*]=)");
 
   @Override
   protected String[] getObjectKeysAndValues(Parameter parameter, String rawValue) {
-    Matcher matcher = PATTERN.matcher(rawValue);
+    String prefix = parameter.getName() + "[";
 
     List<String> keysAndValues = new ArrayList<>();
-    while (matcher.find()) {
-      String name = matcher.group(1);
-      String key = matcher.group(2);
-      String value = matcher.group(3);
-
-      if (parameter.getName().equals(name)) {
-        keysAndValues.add(key);
-        keysAndValues.add(value);
+    for (String entry : PATTERN.split(rawValue)) {
+      int keyEnd = entry.indexOf(']');
+      if (entry.startsWith(prefix) && entry.startsWith("]=", keyEnd)) {
+        keysAndValues.add(entry.substring(prefix.length(), keyEnd));
+        keysAndValues.add(entry.substring(keyEnd + 2));
       }
     }
 
-    return keysAndValues.toArray(new String[keysAndValues.size()]);
+    return keysAndValues.toArray(new String[0]);
   }
 
   @Override
