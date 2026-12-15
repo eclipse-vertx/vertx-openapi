@@ -22,6 +22,7 @@ import static io.vertx.openapi.contract.Location.COOKIE;
 import static io.vertx.openapi.contract.Location.HEADER;
 import static io.vertx.openapi.contract.Location.PATH;
 import static io.vertx.openapi.contract.Location.QUERY;
+import static io.vertx.openapi.contract.Style.DEEP_OBJECT;
 import static io.vertx.openapi.contract.Style.LABEL;
 import static io.vertx.openapi.contract.Style.MATRIX;
 import static io.vertx.openapi.contract.Style.SIMPLE;
@@ -68,11 +69,17 @@ class RequestUtilsTest extends HttpServerTestBase {
 
   private static Parameter mockParameter(String name, Location in, SchemaType schemaType, boolean exploded,
       boolean decodeRequired) {
+    return mockParameter(name, in, schemaType, Style.defaultByLocation(in), exploded, decodeRequired);
+  }
+
+  private static Parameter mockParameter(String name, Location in, SchemaType schemaType, Style style, boolean exploded,
+      boolean decodeRequired) {
     Parameter parameter = mock(Parameter.class);
     when(parameter.getName()).thenReturn(name);
     when(parameter.getIn()).thenReturn(in);
     when(parameter.isExplode()).thenReturn(exploded);
     when(parameter.getSchemaType()).thenReturn(schemaType);
+    when(parameter.getStyle()).thenReturn(style);
     when(parameter.getExtensions()).thenReturn(Map.of(Parameter.EXTENSION_URLDECODE, decodeRequired));
     return parameter;
   }
@@ -84,7 +91,14 @@ class RequestUtilsTest extends HttpServerTestBase {
         Arguments.of(mockParameter("foo", QUERY, ARRAY, false), "foo=3,4,5", "3,4,5"),
         Arguments.of(mockParameter("foo", QUERY, ARRAY, true), "foo=3&foo=4&bar=2", "foo=3&foo=4"),
         Arguments.of(mockParameter("foo", QUERY, OBJECT, false), "foo=name,alex,age,42", "name,alex,age,42"),
-        Arguments.of(mockParameter("foo", QUERY, OBJECT, true), "foo=3&bar=2", "foo=3&bar=2"));
+        Arguments.of(mockParameter("foo", QUERY, OBJECT, true), "foo=3&bar=2", "foo=3&bar=2"),
+
+        Arguments.of(mockParameter("foo", QUERY, OBJECT, DEEP_OBJECT, true, false),
+            "foo[name]=alex&foo[age]=42", "foo[name]=alex&foo[age]=42"),
+        Arguments.of(mockParameter("foo", QUERY, OBJECT, DEEP_OBJECT, true, false),
+            "foo%5Bname%5D=alex", "foo[name]=alex"),
+        Arguments.of(mockParameter("foo", QUERY, OBJECT, DEEP_OBJECT, true, false),
+            "bar=2", null));
   }
 
   private static Stream<Arguments> testExtractCookie() {
