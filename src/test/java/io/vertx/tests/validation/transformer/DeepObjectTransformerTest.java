@@ -67,6 +67,15 @@ public class DeepObjectTransformerTest implements SchemaSupport {
             complexExplodedRawWithAnotherParameter, expected));
   }
 
+  private static Stream<Arguments> provideObjectWithSpecialCharacters() {
+    return Stream.of(
+        Arguments.of("dummy[name]=R&D&dummy[size]=3", new JsonObject().put("name", "R&D").put("size", 3)),
+        Arguments.of("dummy[name]=a=b&c=d", new JsonObject().put("name", "a=b&c=d")),
+        Arguments.of("dummy[name]=&dummy[size]=3", new JsonObject().put("name", "").put("size", 3)),
+        Arguments.of("dummy[first-name]=Alex&dummy[size]=3",
+            new JsonObject().put("first-name", "Alex").put("size", 3)));
+  }
+
   @ParameterizedTest(name = "{index} Transform \"Query\" parameter of style \"deepObject\" with object value: {0}")
   @MethodSource("provideValidObjectValues")
   void testTransformObjectValid(String scenario, Parameter parameter, String rawValue, Object expectedValue) {
@@ -96,5 +105,15 @@ public class DeepObjectTransformerTest implements SchemaSupport {
 
     JsonObject expected = new JsonObject().put("name", "42").put("size", 3);
     assertThat(TRANSFORMER.transformObject(parameter, "dummy[name]=42&dummy[size]=3")).isEqualTo(expected);
+  }
+
+  @ParameterizedTest(name = "{index} Transform deepObject with special characters: {0}")
+  @MethodSource("provideObjectWithSpecialCharacters")
+  void testTransformObjectWithSpecialCharacters(String rawValue, JsonObject expected) {
+    JsonSchema schema =
+        JsonSchema.of(objectSchema().property("name", stringSchema()).property("size", intSchema()).toJson());
+    Parameter parameter = mockParameter(NAME, QUERY, DEEP_OBJECT, true, schema);
+
+    assertThat(TRANSFORMER.transformObject(parameter, rawValue)).isEqualTo(expected);
   }
 }
